@@ -1,8 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, Between, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import {
+  Repository,
+  ILike,
+  Between,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  FindOptionsWhere,
+} from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { FindProductsQueryDto } from './dto/find-products-query.dto';
 import { ProductEntity } from './entities/product.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { CategoriesService } from '../categories/categories.service';
@@ -10,6 +18,13 @@ import { OrderStatus } from '../orders/enums/order.status.enum';
 import { ReviewEntity } from '../reviews/entities/review.entity';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { OrdersProductsEntity } from '../orders/entities/orders-product.entity';
+
+interface RatingSummary {
+  reviewCount: number;
+  avgRating: number;
+}
+
+export type ProductWithRating = ProductEntity & RatingSummary;
 
 @Injectable()
 export class ProductsService {
@@ -21,27 +36,60 @@ export class ProductsService {
     @InjectRepository(OrderEntity)
     private readonly orderRepository: Repository<OrderEntity>,
     private readonly categoryService: CategoriesService,
-  ) { }
+  ) {}
 
-  async create(createProductDto: CreateProductDto, currentUser: UserEntity): Promise<ProductEntity> {
+  async create(
+    createProductDto: CreateProductDto,
+    currentUser: UserEntity,
+  ): Promise<ProductEntity> {
+    await this.categoryService.findOne(createProductDto.category);
+
     const product = this.productRepository.create({
       ...createProductDto,
       category: { id: createProductDto.category },
       addedBy: { id: currentUser.id },
     });
+
     return await this.productRepository.save(product);
   }
 
-  async findAll(query: any) {
-    const limit = Number(query.limit) || 4;
-    const page = Number(query.page) || 1;
+  async findAll(query: FindProductsQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 4;
 
-    const where: any = {};
-    if (query.search) where.title = ILike(`%${query.search}%`);
-    if (query.category) where.category = { id: Number(query.category) };
+    const where = this.buildWhereClause(query);
+    const products = await this.productRepository.find({
+      where,
+      relations: { category: true },
+      order: { createdAt: 'DESC' },
+    });
 
-    const minPrice = query.minPrice !== undefined ? Number(query.minPrice) : undefined;
-    const maxPrice = query.maxPrice !== undefined ? Number(query.maxPrice) : undefined;
+    let items = await this.attachRatings(products);
+    items = this.filterByRating(items, query.minRating, query.maxRating);
+
+    const total = items.length;
+    const data = this.paginate(items, page, limit);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+    };
+  }
+
+  private buildWhereClause(query: FindProductsQueryDto): FindOptionsWhere<ProductEntity> {
+    const where: FindOptionsWhere<ProductEntity> = {};
+
+    if (query.search) {
+      where.title = ILike(`%${query.search}%`);
+    }
+
+    if (query.category) {
+      where.category = { id: query.category };
+    }
+
+    const { minPrice, maxPrice } = query;
     if (minPrice !== undefined && maxPrice !== undefined) {
       where.price = Between(minPrice, maxPrice);
     } else if (minPrice !== undefined) {
@@ -50,59 +98,63 @@ export class ProductsService {
       where.price = LessThanOrEqual(maxPrice);
     }
 
-    const minRating = query.minRating !== undefined ? Number(query.minRating) : undefined;
-    const maxRating = query.maxRating !== undefined ? Number(query.maxRating) : undefined;
-    const hasRatingFilter = minRating !== undefined || maxRating !== undefined;
+    return where;
+  }
 
-    const [data, total] = await this.productRepository.findAndCount({
-      where,
-      relations: { category: true },
-      order: { createdAt: 'DESC' },
-      ...(hasRatingFilter ? {} : { skip: (page - 1) * limit, take: limit }),
-    });
+  private async attachRatings(products: ProductEntity[]): Promise<ProductWithRating[]> {
+    if (products.length === 0) {
+      return [];
+    }
 
-    const ids = data.map(p => p.id);
-    const ratings = ids.length
-      ? await this.reviewRepository
-        .createQueryBuilder('r')
-        .select('r.productId', 'productId')
-        .addSelect('ROUND(AVG(r.rating)::numeric, 2)', 'avgRating')
-        .addSelect('COUNT(r.id)', 'reviewCount')
-        .where('r.productId IN (:...ids)', { ids })
-        .groupBy('r.productId')
-        .getRawMany()
-      : [];
+    const ids = products.map((p) => p.id);
+    const rawRatings = await this.reviewRepository
+      .createQueryBuilder('r')
+      .select('r.productId', 'productId')
+      .addSelect('ROUND(AVG(r.rating)::numeric, 2)', 'avgRating')
+      .addSelect('COUNT(r.id)', 'reviewCount')
+      .where('r.productId IN (:...ids)', { ids })
+      .groupBy('r.productId')
+      .getRawMany<{ productId: number | string; avgRating: string; reviewCount: string }>();
 
-    const map = new Map(ratings.map(r => [r.productId, r]));
-
-    let enriched = data.map(p => ({
-      ...p,
-      reviewCount: Number(map.get(p.id)?.reviewCount ?? 0),
-      avgRating: Number(map.get(p.id)?.avgRating ?? 0),
-    }));
-
-    if (hasRatingFilter) {
-      enriched = enriched.filter(p => {
-        if (minRating !== undefined && p.avgRating < minRating) return false;
-        if (maxRating !== undefined && p.avgRating > maxRating) return false;
-        return true;
+    const ratingsMap = new Map<number, RatingSummary>();
+    for (const row of rawRatings) {
+      ratingsMap.set(Number(row.productId), {
+        avgRating: Number(row.avgRating ?? 0),
+        reviewCount: Number(row.reviewCount ?? 0),
       });
     }
 
-    const filteredTotal = hasRatingFilter ? enriched.length : total;
-    const paged = hasRatingFilter
-      ? enriched.slice((page - 1) * limit, page * limit)
-      : enriched;
-
-    return {
-      data: paged,
-      total: filteredTotal,
-      page,
-      limit,
-    };
+    return products.map((product) => {
+      const summary = ratingsMap.get(product.id) ?? { avgRating: 0, reviewCount: 0 };
+      return {
+        ...product,
+        ...summary,
+      };
+    });
   }
 
-  async findOne(id: number) {
+  private filterByRating(
+    products: ProductWithRating[],
+    minRating?: number,
+    maxRating?: number,
+  ): ProductWithRating[] {
+    if (minRating === undefined && maxRating === undefined) {
+      return products;
+    }
+
+    return products.filter((product) => {
+      if (minRating !== undefined && product.avgRating < minRating) return false;
+      if (maxRating !== undefined && product.avgRating > maxRating) return false;
+      return true;
+    });
+  }
+
+  private paginate<T>(items: T[], page: number, limit: number): T[] {
+    const startIndex = (page - 1) * limit;
+    return items.slice(startIndex, startIndex + limit);
+  }
+
+  async findOne(id: number): Promise<ProductEntity> {
     const product = await this.productRepository.findOne({
       where: { id },
       relations: {
@@ -121,21 +173,27 @@ export class ProductsService {
         },
       },
     });
-    if (!product) throw new NotFoundException('Product not found');
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
     return product;
   }
 
   async update(
     id: number,
     updateProductDto: UpdateProductDto,
-    currentUser: UserEntity,
   ): Promise<ProductEntity> {
     const product = await this.findOne(id);
-    Object.assign(product, updateProductDto);
-    if (updateProductDto.category) {
-      const category = await this.categoryService.findOne(+updateProductDto.category);
-      product.category = category;
+
+    if (updateProductDto.category !== undefined) {
+      product.category = await this.categoryService.findOne(updateProductDto.category);
     }
+
+    const { category: _category, ...rest } = updateProductDto;
+    Object.assign(product, rest);
+
     return await this.productRepository.save(product);
   }
 
@@ -148,25 +206,30 @@ export class ProductsService {
       .where('op.productId = :id', { id: product.id })
       .getExists();
 
-    if (inOrders) throw new BadRequestException('Product is in use in orders');
+    if (inOrders) {
+      throw new BadRequestException('Product is in use in orders');
+    }
 
     const hasReviews = await this.reviewRepository.exists({
       where: { product: { id: product.id } },
     });
 
-    if (hasReviews) throw new BadRequestException('Product is in use in reviews');
+    if (hasReviews) {
+      throw new BadRequestException('Product is in use in reviews');
+    }
 
     return await this.productRepository.remove(product);
   }
 
   async updateStock(id: number, stock: number, status: OrderStatus) {
-    let product = await this.findOne(id);
+    const product = await this.findOne(id);
+
     if (status === OrderStatus.DELIVERED) {
       product.stock -= stock;
     } else {
       product.stock += stock;
     }
-    product = await this.productRepository.save(product);
-    return product;
+
+    return await this.productRepository.save(product);
   }
 }

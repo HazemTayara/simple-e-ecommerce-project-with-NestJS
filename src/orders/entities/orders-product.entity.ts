@@ -1,13 +1,13 @@
-import { Column, Entity, ManyToMany, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { OrderEntity } from "./order.entity";
-import { ProductEntity } from "../../products/entities/product.entity";
+import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { OrderEntity } from './order.entity';
+import { ProductEntity } from '../../products/entities/product.entity';
 
-@Entity({ name: "orders_products" })
+@Entity({ name: 'orders_products' })
 export class OrdersProductsEntity {
     @PrimaryGeneratedColumn()
     id: number;
 
-    @Column({ type: "decimal", precision: 10, scale: 2, default: 0 })
+    @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
     productUnitPrice: number;
 
     @Column()

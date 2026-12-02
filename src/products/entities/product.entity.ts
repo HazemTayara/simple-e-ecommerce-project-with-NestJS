@@ -1,5 +1,4 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
-import { Timestamp } from "typeorm/driver/mongodb/bson.typings.js";
 import { UserEntity } from "../../users/entities/user.entity";
 import { CategoryEntity } from "../../categories/entities/category.entity";
 import { ReviewEntity } from "../../reviews/entities/review.entity";
@@ -26,10 +25,10 @@ export class ProductEntity {
     images: string[]
 
     @CreateDateColumn()
-    createdAt: Timestamp;
+    createdAt: Date;
 
     @UpdateDateColumn()
-    updatedAt: Timestamp;
+    updatedAt: Date;
 
     @ManyToOne(() => UserEntity, (user) => user.products)
     addedBy: UserEntity;

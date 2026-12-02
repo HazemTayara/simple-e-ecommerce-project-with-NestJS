@@ -1,9 +1,19 @@
-import { Injectable, CanActivate, ExecutionContext } from "@nestjs/common";
+import {
+    Injectable,
+    CanActivate,
+    ExecutionContext,
+    UnauthorizedException,
+} from '@nestjs/common';
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
     canActivate(context: ExecutionContext): boolean {
         const request = context.switchToHttp().getRequest();
-        return request.currentUser
+
+        if (!request.currentUser) {
+            throw new UnauthorizedException('Please log in to access this resource.');
+        }
+
+        return true;
     }
 }

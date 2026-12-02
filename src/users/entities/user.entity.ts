@@ -1,6 +1,5 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import { Roles } from "../../utility/common/user-roles.enum";
-import { Timestamp } from "typeorm/driver/mongodb/bson.typings.js";
 import { CategoryEntity } from "../../categories/entities/category.entity";
 import { ProductEntity } from "../../products/entities/product.entity";
 import { ReviewEntity } from "../../reviews/entities/review.entity";
@@ -24,10 +23,10 @@ export class UserEntity {
     roles: Roles[]
 
     @CreateDateColumn()
-    createdAt: Timestamp;
+    createdAt: Date;
 
     @UpdateDateColumn()
-    updatedAt: Timestamp;
+    updatedAt: Date;
 
     @OneToMany(() => CategoryEntity, (cat) => cat.addedBy)
     categories: CategoryEntity[]

@@ -11,7 +11,7 @@ export class CreateProductDto {
     description: string;
 
     @IsNotEmpty({ message: 'Price should not be empty.' })
-    @IsNumber({ maxDecimalPlaces: 2 }, { message: 'price should be number and max decimal precission 2.' })
+    @IsNumber({ maxDecimalPlaces: 2 }, { message: 'price should be number and max decimal places 2.' })
     @IsPositive({ message: 'Price should be a positive number' })
     price: number;
 
@@ -20,11 +20,11 @@ export class CreateProductDto {
     @Min(0, { message: 'Stock cannot be negative' })
     stock: number;
 
-    @IsNotEmpty({ message: 'Images should to be empty.' })
+    @IsNotEmpty({ message: 'Images should not be empty.' })
     @IsArray({ message: 'Images should be in array format' })
     images: string[];
 
-    @IsNotEmpty({ message: 'category should to be empty.' })
+    @IsNotEmpty({ message: 'category should not be empty.' })
     @IsNumber({}, { message: 'category id should be number' })
     category: number;
 }

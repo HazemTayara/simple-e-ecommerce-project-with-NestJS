@@ -15,8 +15,7 @@ export class CategoriesService {
 
 
   async create(createCategoryDto: CreateCategoryDto, currentUser: UserEntity): Promise<CategoryEntity> {
-    const category = this.categoryRepository.create(createCategoryDto);
-    category.addedBy = currentUser;
+    const category = this.categoryRepository.create({ ...createCategoryDto, addedBy: currentUser });
     return await this.categoryRepository.save(category);
   }
 
@@ -38,7 +37,7 @@ export class CategoriesService {
     return category;
   }
 
-  async update(id: number, updateCategoryDto: UpdateCategoryDto): Promise<any> {
+  async update(id: number, updateCategoryDto: UpdateCategoryDto): Promise<CategoryEntity> {
     const category = await this.findOne(id);
     Object.assign(category, updateCategoryDto);
     return await this.categoryRepository.save(category);

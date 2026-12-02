@@ -1,15 +1,16 @@
-import { IsEmpty, IsNotEmpty, IsNumber, IsString } from "class-validator";
-import { Column } from "typeorm";
+import { IsInt, IsNotEmpty, IsNumber, IsString, Max, Min } from "class-validator";
 
 export class CreateReviewDto {
     @IsNotEmpty({ message: "rating should not be empty" })
-    @IsNumber()
+    @IsInt()
+    @Min(1, { message: "rating should be at least 1" })
+    @Max(5, { message: "rating should not be more than 5" })
     rating: number;
 
     @IsString()
     comment: string;
 
     @IsNotEmpty({ message: 'Product should not be empty.' })
-    @IsNumber({}, { message: 'Product should be a nummber' })
+    @IsInt({ message: 'Product should be an integer' })
     productId: number
 }

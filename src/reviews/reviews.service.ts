@@ -1,12 +1,10 @@
 import { UserEntity } from './../users/entities/user.entity';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateReviewDto } from './dto/create-review.dto';
-import { UpdateReviewDto } from './dto/update-review.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ReviewEntity } from './entities/review.entity';
 import { Repository } from 'typeorm';
 import { ProductsService } from '../products/products.service';
-import e from 'express';
 
 @Injectable()
 export class ReviewsService {
@@ -60,9 +58,12 @@ export class ReviewsService {
     return review;
   }
 
-  async remove(id: number) {
-    const review = await this.findOne(id)
-    return this.reviewRepository.remove(review);
+  async remove(id: number, currentUser: UserEntity) {
+    const review = await this.findOne(id);
+    if (review.user.id === currentUser.id) {
+      return this.reviewRepository.remove(review);
+    }
+    throw new BadRequestException('You are not authorized to delete this review');
   }
 
   async findOneByUserAndProduct(userId: number, productId: number) {

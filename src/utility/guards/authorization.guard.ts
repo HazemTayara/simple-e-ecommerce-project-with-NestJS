@@ -1,38 +1,40 @@
-import { CanActivate, ExecutionContext, Injectable, mixin, UnauthorizedException } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
-import { Observable } from "rxjs";
+import {
+    CanActivate,
+    ExecutionContext,
+    ForbiddenException,
+    Injectable,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Roles } from '../common/user-roles.enum';
+import { ROLES_KEY } from '../decorators/authorize-roles.decorator';
 
-// @Injectable()
-// export class AuthorizeGuard implements CanActivate {
-//     constructor(private reflector: Reflector) { }
+@Injectable()
+export class AuthorizeGuard implements CanActivate {
+    constructor(private readonly reflector: Reflector) { }
 
-//     canActivate(context: ExecutionContext): boolean {
-//         const allowedRoles = this.reflector.get<string[]>('allowedRoles', context.getHandler());
-//         //                                                                       ^^ here
-//         const request = context.switchToHttp().getRequest();
-//         const result = request?.currentUser?.roles.map((role: string) => allowedRoles.includes(role))
-//             .find((val: boolean) => val === true);
-//         if (result) {
-//             return true;
-//         }
-//         throw new UnauthorizedException("Sorry, you are to authorized.");
-//     }
+    canActivate(context: ExecutionContext): boolean {
+        const allowedRoles = this.reflector.getAllAndOverride<Roles[]>(ROLES_KEY, [
+            context.getHandler(),
+            context.getClass(),
+        ]);
 
-// }
-
-export const AuthorizeGuard = (allowedRoles: string[]) => {
-    class RolesGuardMixin implements CanActivate {
-        canActivate(context: ExecutionContext): boolean {
-            const request = context.switchToHttp().getRequest();
-            const result = request?.currentUser?.roles.map((role: string) => allowedRoles.includes(role))
-                .find((val: boolean) => val === true);
-            if (result) {
-                return true;
-            }
-            throw new UnauthorizedException("Sorry, you are to authorized.");
+        if (!allowedRoles || allowedRoles.length === 0) {
+            return true;
         }
-    }
-    const guard = mixin(RolesGuardMixin);
-    return guard;
-}
 
+        const request = context.switchToHttp().getRequest();
+        const userRoles: Roles[] | undefined = request.currentUser?.roles;
+
+        const hasPermission =
+            Array.isArray(userRoles) &&
+            userRoles.some((role) => allowedRoles.includes(role));
+
+        if (!hasPermission) {
+            throw new ForbiddenException(
+                'Sorry, you are not authorized to access this resource.',
+            );
+        }
+
+        return true;
+    }
+}

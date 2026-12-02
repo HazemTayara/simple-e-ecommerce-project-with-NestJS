@@ -34,17 +34,17 @@ export class UsersService {
       .addSelect('users.password')
       .where('users.email=:email', { email: userSignInDto.email })
       .getOne();
-    if (!userExists) throw new BadRequestException('Bad creadentials.');
+    if (!userExists) throw new BadRequestException('Bad credentials.');
 
     const matchPassword = await compare(userSignInDto.password, userExists.password);
-    if (!matchPassword) throw new BadRequestException('Bad creadentials.');
+    if (!matchPassword) throw new BadRequestException('Bad credentials.');
     delete (userExists as Partial<UserEntity>).password;
     return userExists;
   }
 
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
-  }
+  // create(createUserDto: CreateUserDto) {
+  //   return 'This action adds a new user';
+  // }
 
   async findAll(): Promise<UserEntity[]> {
     return await this.userRepository.find();
@@ -56,13 +56,13 @@ export class UsersService {
     return user;
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
-  }
+  // update(id: number, updateUserDto: UpdateUserDto) {
+  //   return `This action updates a #${id} user`;
+  // }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
-  }
+  // remove(id: number) {
+  //   return `This action removes a #${id} user`;
+  // }
 
   async findUserByEmail(email: string) {
     return await this.userRepository.findOneBy({ email });

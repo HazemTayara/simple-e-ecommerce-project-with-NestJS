@@ -1,10 +1,8 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
-import { Timestamp } from "typeorm/driver/mongodb/bson.typings.js";
 import { OrderStatus } from "../enums/order.status.enum";
 import { UserEntity } from "../../users/entities/user.entity";
 import { ShippingEntity } from "./shipping.entity";
 import { OrdersProductsEntity } from "./orders-product.entity";
-import { ProductEntity } from "../../products/entities/product.entity";
 
 @Entity({ name: 'orders' })
 export class OrderEntity {
@@ -12,7 +10,7 @@ export class OrderEntity {
     id: number;
 
     @CreateDateColumn()
-    orderAt: Timestamp;
+    orderAt: Date;
 
     @Column({ type: "enum", enum: OrderStatus, default: OrderStatus.PROCESSING })
     status: string;
