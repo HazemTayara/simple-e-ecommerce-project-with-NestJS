@@ -22,6 +22,12 @@ export class UserEntity {
     @Column({ type: 'enum', enum: Roles, array: true, default: [Roles.USER] })
     roles: Roles[]
 
+    @Column({ type: 'varchar', nullable: true, select: false })
+    resetPasswordToken: string | null;
+
+    @Column({ type: 'timestamp', nullable: true, select: false })
+    resetPasswordExpires: Date | null;
+
     @CreateDateColumn()
     createdAt: Date;
 

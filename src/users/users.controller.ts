@@ -8,6 +8,8 @@ import { AuthenticationGuard } from '../utility/guards/authentication.guard';
 import { AuthorizeRoles } from '../utility/decorators/authorize-roles.decorator';
 import { Roles } from '../utility/common/user-roles.enum';
 import { AuthorizeGuard } from '../utility/guards/authorization.guard';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('users')
 export class UsersController {
@@ -24,6 +26,16 @@ export class UsersController {
     const accessToken = await this.usersService.accessToken(user);
 
     return { accessToken, user };
+  }
+
+  @Post('forgot-password')
+  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
+    return await this.usersService.forgotPassword(forgotPasswordDto);
+  }
+
+  @Post('reset-password')
+  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    return await this.usersService.resetPassword(resetPasswordDto);
   }
 
   // @Post()

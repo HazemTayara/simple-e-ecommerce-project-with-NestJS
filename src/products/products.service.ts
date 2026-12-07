@@ -53,6 +53,13 @@ export class ProductsService {
     return await this.productRepository.save(product);
   }
 
+  async addImages(id: number, newImages: string[]): Promise<ProductEntity> {
+  const product = await this.findOne(id);
+  const currentImages = Array.isArray(product.images) ? product.images : [];
+  product.images = [...currentImages, ...newImages];
+  return await this.productRepository.save(product);
+}
+
   async findAll(query: FindProductsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 4;

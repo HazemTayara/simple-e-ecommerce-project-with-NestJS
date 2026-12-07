@@ -7,10 +7,17 @@ import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { OrdersModule } from './orders/orders.module';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(dataSourceOptions),
+    // BullModule.forRoot({
+    //   connection: {
+    //     host: process.env.REDIS_HOST || 'localhost',
+    //     port: Number(process.env.REDIS_PORT) || 6379,
+    //   },
+    // }),
     UsersModule,
     CategoriesModule,
     ProductsModule,
